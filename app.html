@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kardex · Control de inventario</title>
+<style>
+  :root{
+    --paper:#EDE7D6;
+    --card:#FFFDF8;
+    --ink:#22303A;
+    --ink-soft:#5B6B72;
+    --line:#D9CFB3;
+    --teal:#1F7A6C;
+    --teal-soft:#E1EFE9;
+    --brick:#B34A34;
+    --brick-soft:#F5E4DF;
+    --gold:#B4842A;
+    --gold-soft:#F4E9D2;
+    --radius:10px;
+    --font-display:'Segoe UI',sans-serif;
+    --font-body:-apple-system,'Segoe UI',Arial,sans-serif;
+    --font-mono:'Consolas','Courier New',monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:var(--font-body);background:var(--paper);color:var(--ink);padding:28px 20px 60px;}
+  .kx-wrap{max-width:1120px;margin:0 auto;}
+
+  .kx-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap;}
+  .kx-tab{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:var(--paper);padding:8px 16px 8px 14px;border-radius:8px 8px 0 0;font-family:var(--font-display);font-weight:700;font-size:22px;letter-spacing:0.5px;}
+  .kx-tab .dot{width:9px;height:9px;border-radius:50%;background:var(--gold);}
+  .kx-sub{font-size:13px;color:var(--ink-soft);margin-top:6px;}
+  .kx-headright{font-family:var(--font-mono);font-size:12px;color:var(--ink-soft);text-align:right;}
+
+  /* inventory bar */
+  .kx-invbar{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);
+    border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin-bottom:18px;
+  }
+  .kx-invbar label{font-size:11px;text-transform:uppercase;letter-spacing:0.07em;color:var(--ink-soft);margin-right:2px;}
+  .kx-invbar select{
+    font-family:var(--font-body);font-size:14px;font-weight:700;color:var(--ink);
+    border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:#fff;max-width:220px;
+  }
+  .kx-invbar .spacer{flex:1;}
+
+  .kx-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px;}
+  .kx-stat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:var(--radius);padding:14px 16px;}
+  .kx-stat.gold{border-left-color:var(--gold);}
+  .kx-stat.teal{border-left-color:var(--teal);}
+  .kx-stat-label{font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-soft);margin-bottom:6px;}
+  .kx-stat-value{font-family:var(--font-mono);font-size:24px;font-weight:700;}
+
+  /* section tabs (Inventario / Historial) */
+  .kx-sectiontabs{display:flex;gap:6px;margin-bottom:14px;}
+  .kx-sectiontab{
+    font-family:var(--font-body);font-weight:700;font-size:13px;padding:9px 16px;border-radius:8px 8px 0 0;
+    border:1px solid var(--line);border-bottom:none;background:#F2ECDB;color:var(--ink-soft);cursor:pointer;
+  }
+  .kx-sectiontab.active{background:var(--card);color:var(--ink);}
+
+  .kx-toolbar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+  .kx-search{flex:1;min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:13px;color:var(--ink);}
+  .kx-search:focus{outline:2px solid var(--teal);outline-offset:1px;}
+  .kx-btn{font-weight:700;font-size:13px;border:none;border-radius:8px;padding:10px 16px;cursor:pointer;}
+  .kx-btn:active{transform:translateY(1px);}
+  .kx-btn-primary{background:var(--ink);color:var(--paper);}
+  .kx-btn-secondary{background:#fff;color:var(--ink);border:1px solid var(--line);}
+  .kx-btn-danger-ghost{background:#fff;color:var(--brick);border:1px solid var(--brick);}
+  .kx-btn-sm{padding:7px 11px;font-size:12px;}
+
+  .kx-table-wrap{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:760px;}
+  thead th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:0.07em;color:var(--ink-soft);padding:10px 12px;border-bottom:1px solid var(--line);background:#F7F3E8;font-weight:700;}
+  tbody td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr.low-stock{background:var(--brick-soft);}
+  .kx-id{font-family:var(--font-mono);color:var(--ink-soft);font-size:12px;}
+  .kx-articulo{font-weight:700;}
+  .kx-tag-low{display:inline-block;margin-left:6px;font-size:9.5px;font-weight:700;letter-spacing:0.05em;background:var(--brick);color:#fff;padding:1px 6px;border-radius:4px;vertical-align:middle;}
+  .kx-price{font-family:var(--font-mono);}
+  .kx-valuation{font-family:var(--font-mono);font-weight:700;}
+  .kx-ledger{display:flex;align-items:center;gap:8px;}
+  .kx-bar{width:70px;height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:flex;flex-shrink:0;}
+  .kx-bar-in{background:var(--teal);height:100%;}
+  .kx-bar-out{background:var(--brick);height:100%;}
+  .kx-stock-num{font-family:var(--font-mono);font-weight:700;font-size:14px;min-width:34px;text-align:right;}
+  .kx-actions{display:flex;gap:6px;flex-wrap:wrap;}
+  .kx-icon-btn{font-family:var(--font-mono);font-size:12px;font-weight:700;border-radius:6px;border:1px solid var(--line);background:#fff;padding:5px 9px;cursor:pointer;color:var(--ink);}
+  .kx-icon-btn.in{border-color:var(--teal);color:var(--teal);}
+  .kx-icon-btn.in:hover{background:var(--teal-soft);}
+  .kx-icon-btn.out{border-color:var(--brick);color:var(--brick);}
+  .kx-icon-btn.out:hover{background:var(--brick-soft);}
+  .kx-icon-btn.edit:hover{background:#F1EEE4;}
+  .kx-icon-btn.del.armed{background:var(--brick);color:#fff;border-color:var(--brick);}
+  .kx-empty{padding:60px 20px;text-align:center;color:var(--ink-soft);}
+  .kx-empty h3{color:var(--ink);margin-bottom:6px;}
+
+  /* history */
+  .kx-movtag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:5px;letter-spacing:0.03em;}
+  .kx-movtag.entrada{background:var(--teal-soft);color:var(--teal);}
+  .kx-movtag.salida{background:var(--brick-soft);color:var(--brick);}
+  .kx-movtag.creacion{background:var(--gold-soft);color:var(--gold);}
+  .kx-movtag.edicion{background:#E9E5D6;color:var(--ink-soft);}
+  .kx-movtag.eliminacion{background:#E9E5D6;color:var(--brick);}
+  .kx-hist-inv{font-size:11px;color:var(--ink-soft);}
+
+  .kx-overlay{position:fixed;inset:0;background:rgba(34,48,58,0.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;}
+  .kx-modal{background:var(--card);border-radius:12px;padding:22px;width:100%;max-width:380px;border:1px solid var(--line);}
+  .kx-modal h3{margin:0 0 4px;font-size:19px;}
+  .kx-modal .kx-modal-sub{font-size:12px;color:var(--ink-soft);margin-bottom:16px;}
+  .kx-field{margin-bottom:12px;}
+  .kx-field label{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-soft);margin-bottom:5px;}
+  .kx-field input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:14px;background:#fff;color:var(--ink);}
+  .kx-field input.kx-mono-input{font-family:var(--font-mono);}
+  .kx-field input:focus{outline:2px solid var(--teal);outline-offset:1px;}
+  .kx-modal-err{font-size:12px;color:var(--brick);margin:-4px 0 10px;min-height:14px;}
+  .kx-modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:6px;}
+  .kx-btn-ghost{background:transparent;color:var(--ink-soft);border:1px solid var(--line);}
+
+  /* ---------- Responsividad: tablet ---------- */
+  @media (max-width:900px){
+    body{padding:20px 14px 48px;}
+    .kx-stats{grid-template-columns:repeat(3,1fr);gap:10px;}
+    .kx-stat{padding:12px;}
+    .kx-stat-value{font-size:20px;}
+    .kx-invbar{gap:8px;}
+    .kx-invbar select{max-width:170px;flex:1;}
+  }
+
+  /* ---------- Responsividad: celular ---------- */
+  @media (max-width:640px){
+    body{padding:16px 10px 40px;}
+    .kx-wrap{max-width:100%;}
+    .kx-header{align-items:flex-start;}
+    .kx-tab{font-size:18px;padding:7px 12px 7px 10px;}
+    .kx-headright{width:100%;text-align:left;font-size:11px;}
+
+    .kx-stats{grid-template-columns:1fr 1fr;}
+    .kx-stat{padding:11px 12px;}
+    .kx-stat-value{font-size:19px;}
+    .kx-stat:last-child{grid-column:1 / -1;}
+
+    .kx-invbar{flex-direction:column;align-items:stretch;}
+    .kx-invbar label{margin:0 0 2px;}
+    .kx-invbar select{max-width:none;width:100%;}
+    .kx-invbar .spacer{display:none;}
+    #btn-inv-new,#btn-inv-rename,#btn-inv-del{width:100%;}
+
+    .kx-sectiontabs{width:100%;}
+    .kx-sectiontab{flex:1;text-align:center;padding:9px 8px;font-size:12.5px;}
+
+    .kx-toolbar{flex-direction:column;align-items:stretch;}
+    .kx-search{width:100%;min-width:0;}
+    #hist-scope{flex:none !important;width:100%;}
+    #btn-new{width:100%;}
+
+    /* tabla de artículos e historial como tarjetas apiladas */
+    .kx-table-wrap{overflow-x:visible;border:none;background:transparent;}
+    table{min-width:0;width:100%;}
+    thead{display:none;}
+    tbody tr{
+      display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+      margin-bottom:10px;padding:6px 4px;
+    }
+    tbody tr.low-stock{background:var(--brick-soft);}
+    tbody td{
+      display:flex;justify-content:space-between;align-items:center;gap:10px;
+      padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;
+    }
+    tbody tr td:last-child{border-bottom:none;}
+    tbody td::before{
+      content:attr(data-label);font-size:10.5px;text-transform:uppercase;letter-spacing:0.06em;
+      color:var(--ink-soft);font-weight:700;text-align:left;flex-shrink:0;
+    }
+    .kx-actions{justify-content:flex-end;width:100%;}
+    .kx-ledger{justify-content:flex-end;}
+
+    .kx-modal{padding:18px;max-width:100%;}
+    .kx-modal-actions{flex-direction:column-reverse;}
+    .kx-modal-actions .kx-btn{width:100%;}
+  }
+</style>
+</head>
+<body>
+  <div class="kx-wrap">
+    <div class="kx-header">
+      <div>
+        <div class="kx-tab"><span class="dot"></span>KARDEX</div>
+        <div class="kx-sub">Control de entradas, salidas, valuación e historial de inventario</div>
+      </div>
+      <div class="kx-headright" id="kx-updated"></div>
+    </div>
+
+    <div class="kx-invbar">
+      <label for="kx-inv-select">Inventario</label>
+      <select id="kx-inv-select"></select>
+      <button class="kx-btn kx-btn-secondary kx-btn-sm" id="btn-inv-new">+ Nuevo inventario</button>
+      <button class="kx-btn kx-btn-secondary kx-btn-sm" id="btn-inv-rename">Renombrar</button>
+      <button class="kx-btn kx-btn-danger-ghost kx-btn-sm" id="btn-inv-del">Eliminar inventario</button>
+      <div class="spacer"></div>
+    </div>
+
+    <div class="kx-stats">
+      <div class="kx-stat"><div class="kx-stat-label">Artículos</div><div class="kx-stat-value" id="stat-count">0</div></div>
+      <div class="kx-stat teal"><div class="kx-stat-label">Unidades en stock</div><div class="kx-stat-value" id="stat-units">0</div></div>
+      <div class="kx-stat gold"><div class="kx-stat-label">Valuación total</div><div class="kx-stat-value" id="stat-valuation">$0.00</div></div>
+    </div>
+
+    <div class="kx-sectiontabs">
+      <div class="kx-sectiontab active" id="tab-inventario" data-tab="inventario">Inventario</div>
+      <div class="kx-sectiontab" id="tab-historial" data-tab="historial">Historial</div>
+    </div>
+
+    <div id="panel-inventario">
+      <div class="kx-toolbar">
+        <input class="kx-search" id="kx-search" type="text" placeholder="Buscar artículo o ID...">
+        <button class="kx-btn kx-btn-primary" id="btn-new">+ Nuevo artículo</button>
+      </div>
+      <div class="kx-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>Artículo</th><th>Precio unitario</th>
+              <th>Entradas / Salidas / Stock</th><th>Valuación</th><th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="kx-tbody"></tbody>
+        </table>
+        <div class="kx-empty" id="kx-empty" style="display:none;">
+          <h3>Todavía no hay artículos</h3>
+          <div>Agrega el primero para empezar a llevar el control de este inventario.</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="panel-historial" style="display:none;">
+      <div class="kx-toolbar">
+        <input class="kx-search" id="hist-search" type="text" placeholder="Buscar por artículo...">
+        <select id="hist-scope" class="kx-search" style="flex:0 0 200px;">
+          <option value="actual">Solo este inventario</option>
+          <option value="todos">Todos los inventarios</option>
+        </select>
+      </div>
+      <div class="kx-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th><th>Inventario</th><th>Artículo</th><th>Movimiento</th><th>Cantidad</th><th>Stock resultante</th>
+            </tr>
+          </thead>
+          <tbody id="hist-tbody"></tbody>
+        </table>
+        <div class="kx-empty" id="hist-empty" style="display:none;">
+          <h3>Sin movimientos todavía</h3>
+          <div>Aquí aparecerán las entradas, salidas y cambios que registres.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="kx-overlay-root"></div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'kardexDataV2';
+  const LOW_STOCK_THRESHOLD = 5;
+
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+  let data = loadData();
+  let activeInvId = data.inventarios[0].uid;
+  let deleteArmedItemId = null;
+  let activeSection = 'inventario';
+
+  function defaultData(){
+    const invUid = uid();
+    return { inventarios: [{ uid: invUid, nombre: 'Almacén principal' }], items: [], historial: [] };
+  }
+
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        if(parsed.inventarios && parsed.inventarios.length) return parsed;
+      }
+    }catch(e){}
+    return defaultData();
+  }
+
+  function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+  const fmtMoney = n => '$' + Number(n).toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const fmtInt = n => Number(n).toLocaleString('es-MX');
+  const fmtDate = iso => new Date(iso).toLocaleString('es-MX', {dateStyle:'medium', timeStyle:'short'});
+  function esc(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+  function currentInv(){ return data.inventarios.find(i=>i.uid===activeInvId); }
+  function itemsOfCurrentInv(){ return data.items.filter(it=>it.invId===activeInvId); }
+  function nextDisplayId(invId){
+    const nums = data.items.filter(it=>it.invId===invId).map(it=>parseInt(it.id,10)).filter(n=>!isNaN(n));
+    return String(nums.length ? Math.max(...nums)+1 : 1).padStart(4,'0');
+  }
+  function computeStock(it){ return it.entradas - it.salidas; }
+  function computeValuation(it){ return computeStock(it) * it.precioUnitario; }
+
+  function logHistory(tipo, item, cantidad){
+    data.historial.unshift({
+      id: uid(),
+      fecha: new Date().toISOString(),
+      invId: item.invId,
+      invNombre: (data.inventarios.find(i=>i.uid===item.invId)||{}).nombre || '—',
+      itemId: item.uid,
+      articulo: item.articulo,
+      tipo, // 'entrada' | 'salida' | 'creacion' | 'edicion' | 'eliminacion'
+      cantidad: cantidad,
+      stockResultante: tipo==='eliminacion' ? null : computeStock(item)
+    });
+  }
+
+  /* ---------- Inventory selector ---------- */
+  function renderInvSelect(){
+    const sel = document.getElementById('kx-inv-select');
+    sel.innerHTML = '';
+    data.inventarios.forEach(inv=>{
+      const opt = document.createElement('option');
+      opt.value = inv.uid; opt.textContent = inv.nombre;
+      if(inv.uid === activeInvId) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    document.getElementById('btn-inv-del').style.visibility = data.inventarios.length > 1 ? 'visible' : 'hidden';
+  }
+
+  /* ---------- Inventario panel ---------- */
+  function render(){
+    document.getElementById('kx-updated').textContent = new Date().toLocaleString('es-MX', {dateStyle:'medium', timeStyle:'short'});
+    renderInvSelect();
+    renderInventarioPanel();
+    renderHistorialPanel();
+  }
+
+  function renderInventarioPanel(){
+    const q = (document.getElementById('kx-search').value || '').toLowerCase().trim();
+    const tbody = document.getElementById('kx-tbody');
+    const empty = document.getElementById('kx-empty');
+    tbody.innerHTML = '';
+    const invItems = itemsOfCurrentInv();
+    const filtered = invItems.filter(it => !q || it.articulo.toLowerCase().includes(q) || it.id.toLowerCase().includes(q));
+    empty.style.display = invItems.length === 0 ? 'block' : 'none';
+
+    filtered.forEach(it=>{
+      const stock = computeStock(it);
+      const val = computeValuation(it);
+      const isLow = stock <= LOW_STOCK_THRESHOLD;
+      const tr = document.createElement('tr');
+      if(isLow) tr.className = 'low-stock';
+      const total = it.entradas + it.salidas;
+      const inPct = total ? Math.round((it.entradas/total)*100) : 0;
+      const outPct = total ? 100-inPct : 0;
+
+      tr.innerHTML = `
+        <td class="kx-id" data-label="ID">${it.id}</td>
+        <td class="kx-articulo" data-label="Artículo">${esc(it.articulo)}${isLow ? '<span class="kx-tag-low">BAJO</span>' : ''}</td>
+        <td class="kx-price" data-label="Precio unitario">${fmtMoney(it.precioUnitario)}</td>
+        <td data-label="Entradas / Salidas / Stock">
+          <div class="kx-ledger">
+            <div class="kx-bar"><div class="kx-bar-in" style="width:${inPct}%"></div><div class="kx-bar-out" style="width:${outPct}%"></div></div>
+            <span class="kx-stock-num">${fmtInt(stock)}</span>
+          </div>
+        </td>
+        <td class="kx-valuation" data-label="Valuación">${fmtMoney(val)}</td>
+        <td data-label="Acciones">
+          <div class="kx-actions">
+            <button class="kx-icon-btn in" data-action="in" data-id="${it.uid}">+ Entrada</button>
+            <button class="kx-icon-btn out" data-action="out" data-id="${it.uid}">- Salida</button>
+            <button class="kx-icon-btn edit" data-action="edit" data-id="${it.uid}">Editar</button>
+            <button class="kx-icon-btn del ${deleteArmedItemId===it.uid?'armed':''}" data-action="del" data-id="${it.uid}">${deleteArmedItemId===it.uid?'¿Seguro?':'Eliminar'}</button>
+          </div>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('stat-count').textContent = fmtInt(invItems.length);
+    document.getElementById('stat-units').textContent = fmtInt(invItems.reduce((s,it)=>s+computeStock(it),0));
+    document.getElementById('stat-valuation').textContent = fmtMoney(invItems.reduce((s,it)=>s+computeValuation(it),0));
+
+    tbody.querySelectorAll('button[data-action]').forEach(btn=>{
+      btn.onclick = () => {
+        const uidVal = btn.getAttribute('data-id');
+        const action = btn.getAttribute('data-action');
+        const item = data.items.find(i=>i.uid===uidVal);
+        if(action === 'in') openMovementModal(item, 'in');
+        if(action === 'out') openMovementModal(item, 'out');
+        if(action === 'edit') openEditModal(item);
+        if(action === 'del') handleDeleteItem(item);
+      };
+    });
+  }
+
+  function handleDeleteItem(item){
+    if(deleteArmedItemId === item.uid){
+      logHistory('eliminacion', item, null);
+      data.items = data.items.filter(i=>i.uid !== item.uid);
+      deleteArmedItemId = null;
+      persist(); render();
+    } else {
+      deleteArmedItemId = item.uid;
+      renderInventarioPanel();
+      setTimeout(()=>{ if(deleteArmedItemId === item.uid){ deleteArmedItemId = null; renderInventarioPanel(); } }, 3000);
+    }
+  }
+
+  /* ---------- Historial panel ---------- */
+  const MOVTAG_LABEL = { entrada:'Entrada', salida:'Salida', creacion:'Creación', edicion:'Edición', eliminacion:'Eliminación' };
+
+  function renderHistorialPanel(){
+    const q = (document.getElementById('hist-search').value || '').toLowerCase().trim();
+    const scope = document.getElementById('hist-scope').value;
+    const tbody = document.getElementById('hist-tbody');
+    const empty = document.getElementById('hist-empty');
+    tbody.innerHTML = '';
+
+    let rows = data.historial;
+    if(scope === 'actual') rows = rows.filter(h => h.invId === activeInvId);
+    if(q) rows = rows.filter(h => h.articulo.toLowerCase().includes(q));
+
+    empty.style.display = rows.length === 0 ? 'block' : 'none';
+
+    rows.forEach(h=>{
+      const tr = document.createElement('tr');
+      const cantidadTxt = h.cantidad === null || h.cantidad === undefined ? '—' : (h.tipo==='entrada' ? '+' : h.tipo==='salida' ? '−' : '') + fmtInt(Math.abs(h.cantidad));
+      tr.innerHTML = `
+        <td class="kx-id" data-label="Fecha">${fmtDate(h.fecha)}</td>
+        <td class="kx-hist-inv" data-label="Inventario">${esc(h.invNombre)}</td>
+        <td class="kx-articulo" data-label="Artículo">${esc(h.articulo)}</td>
+        <td data-label="Movimiento"><span class="kx-movtag ${h.tipo}">${MOVTAG_LABEL[h.tipo] || h.tipo}</span></td>
+        <td class="kx-mono" data-label="Cantidad" style="font-family:var(--font-mono);">${cantidadTxt}</td>
+        <td class="kx-mono" data-label="Stock resultante" style="font-family:var(--font-mono);">${h.stockResultante===null||h.stockResultante===undefined ? '—' : fmtInt(h.stockResultante)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  /* ---------- Modals: item ---------- */
+  function closeModal(){ document.getElementById('kx-overlay-root').innerHTML = ''; }
+
+  function openNewModal(){
+    document.getElementById('kx-overlay-root').innerHTML = `
+      <div class="kx-overlay" id="kx-overlay">
+        <div class="kx-modal">
+          <h3>Nuevo artículo</h3>
+          <div class="kx-modal-sub">Se agregará a "${esc(currentInv().nombre)}" con stock inicial en cero.</div>
+          <div class="kx-field"><label>Artículo</label><input type="text" id="f-articulo" placeholder="Ej. Tornillo hexagonal 1/4in"></div>
+          <div class="kx-field"><label>Precio unitario</label><input type="number" step="0.01" min="0" class="kx-mono-input" id="f-precio" placeholder="0.00"></div>
+          <div class="kx-modal-err" id="f-err"></div>
+          <div class="kx-modal-actions">
+            <button class="kx-btn kx-btn-ghost" id="f-cancel">Cancelar</button>
+            <button class="kx-btn kx-btn-primary" id="f-save">Guardar</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('f-cancel').onclick = closeModal;
+    document.getElementById('kx-overlay').addEventListener('click', e=>{ if(e.target.id==='kx-overlay') closeModal(); });
+    document.getElementById('f-save').onclick = () => {
+      const articulo = document.getElementById('f-articulo').value.trim();
+      const precio = parseFloat(document.getElementById('f-precio').value);
+      const err = document.getElementById('f-err');
+      if(!articulo){ err.textContent = 'Escribe el nombre del artículo.'; return; }
+      if(isNaN(precio) || precio < 0){ err.textContent = 'Ingresa un precio unitario válido.'; return; }
+      const item = { uid: uid(), invId: activeInvId, id: nextDisplayId(activeInvId), articulo, precioUnitario: precio, entradas: 0, salidas: 0 };
+      data.items.push(item);
+      logHistory('creacion', item, null);
+      persist(); closeModal(); render();
+    };
+  }
+
+  function openEditModal(item){
+    document.getElementById('kx-overlay-root').innerHTML = `
+      <div class="kx-overlay" id="kx-overlay">
+        <div class="kx-modal">
+          <h3>Editar artículo</h3>
+          <div class="kx-modal-sub">ID ${item.id}. Las entradas y salidas se registran con los botones de la tabla.</div>
+          <div class="kx-field"><label>Artículo</label><input type="text" id="f-articulo" value="${esc(item.articulo)}"></div>
+          <div class="kx-field"><label>Precio unitario</label><input type="number" step="0.01" min="0" class="kx-mono-input" id="f-precio" value="${item.precioUnitario}"></div>
+          <div class="kx-modal-err" id="f-err"></div>
+          <div class="kx-modal-actions">
+            <button class="kx-btn kx-btn-ghost" id="f-cancel">Cancelar</button>
+            <button class="kx-btn kx-btn-primary" id="f-save">Guardar cambios</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('f-cancel').onclick = closeModal;
+    document.getElementById('kx-overlay').addEventListener('click', e=>{ if(e.target.id==='kx-overlay') closeModal(); });
+    document.getElementById('f-save').onclick = () => {
+      const articulo = document.getElementById('f-articulo').value.trim();
+      const precio = parseFloat(document.getElementById('f-precio').value);
+      const err = document.getElementById('f-err');
+      if(!articulo){ err.textContent = 'Escribe el nombre del artículo.'; return; }
+      if(isNaN(precio) || precio < 0){ err.textContent = 'Ingresa un precio unitario válido.'; return; }
+      item.articulo = articulo; item.precioUnitario = precio;
+      logHistory('edicion', item, null);
+      persist(); closeModal(); render();
+    };
+  }
+
+  function openMovementModal(item, type){
+    const isIn = type === 'in';
+    const stock = computeStock(item);
+    document.getElementById('kx-overlay-root').innerHTML = `
+      <div class="kx-overlay" id="kx-overlay">
+        <div class="kx-modal">
+          <h3>${isIn ? 'Registrar entrada' : 'Registrar salida'}</h3>
+          <div class="kx-modal-sub">${esc(item.articulo)} · stock actual: ${fmtInt(stock)}</div>
+          <div class="kx-field"><label>Cantidad</label><input type="number" min="1" step="1" class="kx-mono-input" id="f-cantidad" placeholder="0"></div>
+          <div class="kx-modal-err" id="f-err"></div>
+          <div class="kx-modal-actions">
+            <button class="kx-btn kx-btn-ghost" id="f-cancel">Cancelar</button>
+            <button class="kx-btn kx-btn-primary" id="f-save" style="${isIn?'':'background:var(--brick);color:#fff;'}">${isIn?'Registrar entrada':'Registrar salida'}</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('f-cancel').onclick = closeModal;
+    document.getElementById('kx-overlay').addEventListener('click', e=>{ if(e.target.id==='kx-overlay') closeModal(); });
+    document.getElementById('f-save').onclick = () => {
+      const cantidad = parseInt(document.getElementById('f-cantidad').value,10);
+      const err = document.getElementById('f-err');
+      if(isNaN(cantidad) || cantidad <= 0){ err.textContent = 'Ingresa una cantidad mayor a cero.'; return; }
+      if(!isIn && cantidad > stock){ err.textContent = 'No hay suficiente stock para esta salida.'; return; }
+      if(isIn){ item.entradas += cantidad; } else { item.salidas += cantidad; }
+      logHistory(isIn ? 'entrada' : 'salida', item, cantidad);
+      persist(); closeModal(); render();
+    };
+  }
+
+  /* ---------- Modals: inventory ---------- */
+  function openNewInventoryModal(){
+    document.getElementById('kx-overlay-root').innerHTML = `
+      <div class="kx-overlay" id="kx-overlay">
+        <div class="kx-modal">
+          <h3>Nuevo inventario</h3>
+          <div class="kx-modal-sub">Crea un inventario independiente con su propia lista de artículos.</div>
+          <div class="kx-field"><label>Nombre</label><input type="text" id="f-nombre" placeholder="Ej. Bodega Torreón"></div>
+          <div class="kx-modal-err" id="f-err"></div>
+          <div class="kx-modal-actions">
+            <button class="kx-btn kx-btn-ghost" id="f-cancel">Cancelar</button>
+            <button class="kx-btn kx-btn-primary" id="f-save">Crear</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('f-cancel').onclick = closeModal;
+    document.getElementById('kx-overlay').addEventListener('click', e=>{ if(e.target.id==='kx-overlay') closeModal(); });
+    document.getElementById('f-save').onclick = () => {
+      const nombre = document.getElementById('f-nombre').value.trim();
+      const err = document.getElementById('f-err');
+      if(!nombre){ err.textContent = 'Escribe un nombre para el inventario.'; return; }
+      const inv = { uid: uid(), nombre };
+      data.inventarios.push(inv);
+      activeInvId = inv.uid;
+      persist(); closeModal(); render();
+    };
+  }
+
+  function openRenameInventoryModal(){
+    const inv = currentInv();
+    document.getElementById('kx-overlay-root').innerHTML = `
+      <div class="kx-overlay" id="kx-overlay">
+        <div class="kx-modal">
+          <h3>Renombrar inventario</h3>
+          <div class="kx-field"><label>Nombre</label><input type="text" id="f-nombre" value="${esc(inv.nombre)}"></div>
+          <div class="kx-modal-err" id="f-err"></div>
+          <div class="kx-modal-actions">
+            <button class="kx-btn kx-btn-ghost" id="f-cancel">Cancelar</button>
+            <button class="kx-btn kx-btn-primary" id="f-save">Guardar</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('f-cancel').onclick = closeModal;
+    document.getElementById('kx-overlay').addEventListener('click', e=>{ if(e.target.id==='kx-overlay') closeModal(); });
+    document.getElementById('f-save').onclick = () => {
+      const nombre = document.getElementById('f-nombre').value.trim();
+      const err = document.getElementById('f-err');
+      if(!nombre){ err.textContent = 'Escribe un nombre para el inventario.'; return; }
+      inv.nombre = nombre;
+      persist(); closeModal(); render();
+    };
+  }
+
+  function openDeleteInventoryModal(){
+    if(data.inventarios.length <= 1) return;
+    const inv = currentInv();
+    document.getElementById('kx-overlay-root').innerHTML = `
+      <div class="kx-overlay" id="kx-overlay">
+        <div class="kx-modal">
+          <h3>Eliminar inventario</h3>
+          <div class="kx-modal-sub">Se eliminará "${esc(inv.nombre)}" junto con todos sus artículos. El historial de este inventario se conservará como registro.</div>
+          <div class="kx-modal-actions">
+            <button class="kx-btn kx-btn-ghost" id="f-cancel">Cancelar</button>
+            <button class="kx-btn kx-btn-primary" id="f-confirm" style="background:var(--brick);color:#fff;">Eliminar inventario</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('f-cancel').onclick = closeModal;
+    document.getElementById('kx-overlay').addEventListener('click', e=>{ if(e.target.id==='kx-overlay') closeModal(); });
+    document.getElementById('f-confirm').onclick = () => {
+      data.items = data.items.filter(it=>it.invId !== inv.uid);
+      data.inventarios = data.inventarios.filter(i=>i.uid !== inv.uid);
+      activeInvId = data.inventarios[0].uid;
+      persist(); closeModal(); render();
+    };
+  }
+
+  /* ---------- Event wiring ---------- */
+  document.getElementById('btn-new').addEventListener('click', openNewModal);
+  document.getElementById('kx-search').addEventListener('input', renderInventarioPanel);
+  document.getElementById('hist-search').addEventListener('input', renderHistorialPanel);
+  document.getElementById('hist-scope').addEventListener('change', renderHistorialPanel);
+
+  document.getElementById('kx-inv-select').addEventListener('change', (e)=>{
+    activeInvId = e.target.value;
+    render();
+  });
+  document.getElementById('btn-inv-new').addEventListener('click', openNewInventoryModal);
+  document.getElementById('btn-inv-rename').addEventListener('click', openRenameInventoryModal);
+  document.getElementById('btn-inv-del').addEventListener('click', openDeleteInventoryModal);
+
+  document.querySelectorAll('.kx-sectiontab').forEach(tab=>{
+    tab.addEventListener('click', ()=>{
+      activeSection = tab.getAttribute('data-tab');
+      document.querySelectorAll('.kx-sectiontab').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('panel-inventario').style.display = activeSection === 'inventario' ? 'block' : 'none';
+      document.getElementById('panel-historial').style.display = activeSection === 'historial' ? 'block' : 'none';
+      if(activeSection === 'historial') renderHistorialPanel();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
