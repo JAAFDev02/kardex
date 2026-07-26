@@ -293,6 +293,10 @@
 
   const fmtMoney = n => '$' + Number(n).toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2});
   const fmtInt = n => Number(n).toLocaleString('es-MX');
+  const fmtQty = n => {
+    const rounded = Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    return rounded.toLocaleString('es-MX', {minimumFractionDigits:0, maximumFractionDigits:2});
+  };
   const fmtDate = iso => new Date(iso).toLocaleString('es-MX', {dateStyle:'medium', timeStyle:'short'});
   function esc(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
 
@@ -366,7 +370,7 @@
         <td data-label="Entradas / Salidas / Stock">
           <div class="kx-ledger">
             <div class="kx-bar"><div class="kx-bar-in" style="width:${inPct}%"></div><div class="kx-bar-out" style="width:${outPct}%"></div></div>
-            <span class="kx-stock-num">${fmtInt(stock)}</span>
+            <span class="kx-stock-num">${fmtQty(stock)}</span>
           </div>
         </td>
         <td class="kx-valuation" data-label="Valuación">${fmtMoney(val)}</td>
@@ -383,7 +387,7 @@
     });
 
     document.getElementById('stat-count').textContent = fmtInt(invItems.length);
-    document.getElementById('stat-units').textContent = fmtInt(invItems.reduce((s,it)=>s+computeStock(it),0));
+    document.getElementById('stat-units').textContent = fmtQty(invItems.reduce((s,it)=>s+computeStock(it),0));
     document.getElementById('stat-valuation').textContent = fmtMoney(invItems.reduce((s,it)=>s+computeValuation(it),0));
 
     tbody.querySelectorAll('button[data-action]').forEach(btn=>{
@@ -430,14 +434,14 @@
 
     rows.forEach(h=>{
       const tr = document.createElement('tr');
-      const cantidadTxt = h.cantidad === null || h.cantidad === undefined ? '—' : (h.tipo==='entrada' ? '+' : h.tipo==='salida' ? '−' : '') + fmtInt(Math.abs(h.cantidad));
+      const cantidadTxt = h.cantidad === null || h.cantidad === undefined ? '—' : (h.tipo==='entrada' ? '+' : h.tipo==='salida' ? '−' : '') + fmtQty(Math.abs(h.cantidad));
       tr.innerHTML = `
         <td class="kx-id" data-label="Fecha">${fmtDate(h.fecha)}</td>
         <td class="kx-hist-inv" data-label="Inventario">${esc(h.invNombre)}</td>
         <td class="kx-articulo" data-label="Artículo">${esc(h.articulo)}</td>
         <td data-label="Movimiento"><span class="kx-movtag ${h.tipo}">${MOVTAG_LABEL[h.tipo] || h.tipo}</span></td>
         <td class="kx-mono" data-label="Cantidad" style="font-family:var(--font-mono);">${cantidadTxt}</td>
-        <td class="kx-mono" data-label="Stock resultante" style="font-family:var(--font-mono);">${h.stockResultante===null||h.stockResultante===undefined ? '—' : fmtInt(h.stockResultante)}</td>
+        <td class="kx-mono" data-label="Stock resultante" style="font-family:var(--font-mono);">${h.stockResultante===null||h.stockResultante===undefined ? '—' : fmtQty(h.stockResultante)}</td>
       `;
       tbody.appendChild(tr);
     });
@@ -512,8 +516,8 @@
       <div class="kx-overlay" id="kx-overlay">
         <div class="kx-modal">
           <h3>${isIn ? 'Registrar entrada' : 'Registrar salida'}</h3>
-          <div class="kx-modal-sub">${esc(item.articulo)} · stock actual: ${fmtInt(stock)}</div>
-          <div class="kx-field"><label>Cantidad</label><input type="number" min="1" step="1" class="kx-mono-input" id="f-cantidad" placeholder="0"></div>
+          <div class="kx-modal-sub">${esc(item.articulo)} · stock actual: ${fmtQty(stock)}</div>
+          <div class="kx-field"><label>Cantidad</label><input type="number" min="0.01" step="0.01" class="kx-mono-input" id="f-cantidad" placeholder="0"></div>
           <div class="kx-modal-err" id="f-err"></div>
           <div class="kx-modal-actions">
             <button class="kx-btn kx-btn-ghost" id="f-cancel">Cancelar</button>
@@ -524,7 +528,7 @@
     document.getElementById('f-cancel').onclick = closeModal;
     document.getElementById('kx-overlay').addEventListener('click', e=>{ if(e.target.id==='kx-overlay') closeModal(); });
     document.getElementById('f-save').onclick = () => {
-      const cantidad = parseInt(document.getElementById('f-cantidad').value,10);
+      const cantidad = parseFloat(document.getElementById('f-cantidad').value);
       const err = document.getElementById('f-err');
       if(isNaN(cantidad) || cantidad <= 0){ err.textContent = 'Ingresa una cantidad mayor a cero.'; return; }
       if(!isIn && cantidad > stock){ err.textContent = 'No hay suficiente stock para esta salida.'; return; }
